@@ -5,7 +5,7 @@ import ImagePlaceholder from "../components/ImagePlaceholder.jsx";
 import Seo from "../components/Seo.jsx";
 import { CloseIcon } from "../components/Icons.jsx";
 import { useCart } from "../context/CartContext.jsx";
-import { site, discounts, paymentMethods, freeGift, telegramHref } from "../data/site.js";
+import { site, discounts, findPromoCode, paymentMethods, freeGift, telegramHref } from "../data/site.js";
 
 const money = (n) => `${site.currency}${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
@@ -13,34 +13,45 @@ export default function Cart() {
   const { items, setQty, removeItem, clear, count, subtotal } = useCart();
   const [form, setForm] = useState({ name: "", email: "", phone: "", payment: "", contactVia: "", address: "", notes: "" });
   const [promo, setPromo] = useState("");
-  const [promoApplied, setPromoApplied] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState(null);
   const [promoMsg, setPromoMsg] = useState("");
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const totals = useMemo(() => {
     const tier = discounts.volumeTiers.find((t) => count >= t.minItems);
-    const volume = tier ? tier.percent : 0;
-    const promoPct = promoApplied ? discounts.welcomeCode.percent : 0;
-    const btc = form.payment === "Bitcoin" ? discounts.bitcoinPercent : 0;
-    const combined = Math.min(volume + promoPct + btc, discounts.maxCombinedPercent);
-    const discount = Math.round(((subtotal * combined) / 100) * 100) / 100;
-    return { combined, discount, total: subtotal - discount, gift: subtotal >= freeGift.threshold };
-  }, [count, subtotal, promoApplied, form.payment]);
+    const volumePercent = tier ? tier.percent : 0;
+    const promoPercent = appliedPromo ? appliedPromo.percent : 0;
+    const bitcoinPercent = form.payment === "Bitcoin" ? discounts.bitcoinPercent : 0;
+    const discount = (percent) => Math.round(((subtotal * percent) / 100) * 100) / 100;
+    const promoDiscount = discount(promoPercent);
+    const volumeDiscount = discount(volumePercent);
+    const bitcoinDiscount = discount(bitcoinPercent);
+    return {
+      volumePercent,
+      promoDiscount,
+      volumeDiscount,
+      bitcoinDiscount,
+      discount: promoDiscount + volumeDiscount + bitcoinDiscount,
+      total: subtotal - (promoDiscount + volumeDiscount + bitcoinDiscount),
+      gift: subtotal >= freeGift.threshold,
+    };
+  }, [count, subtotal, appliedPromo, form.payment]);
+
+  const applyPromo = () => {
+    const match = findPromoCode(promo);
+    if (!match) {
+      setAppliedPromo(null);
+      setPromoMsg("That code is not valid.");
+      return;
+    }
+    setAppliedPromo(match);
+    setPromoMsg(`Code applied: ${match.percent}% off.`);
+  };
 
   const minimumOrder = Number(site.minimumOrderTotal ?? 100) || 0;
   const belowMinimum = items.length > 0 && minimumOrder > 0 && totals.total < minimumOrder;
   const amountToMinimum = Math.max(0, minimumOrder - totals.total);
-
-  const applyPromo = () => {
-    if (promo.trim().toUpperCase() === discounts.welcomeCode.code) {
-      setPromoApplied(true);
-      setPromoMsg(`Code applied: ${discounts.welcomeCode.percent}% off.`);
-    } else {
-      setPromoApplied(false);
-      setPromoMsg("That code is not valid.");
-    }
-  };
 
   const buildMessage = () =>
     [
@@ -49,7 +60,12 @@ export default function Cart() {
       ...items.map((i) => `${i.qty} x ${i.name} - ${money(i.price * i.qty)}`),
       "",
       `Subtotal: ${money(subtotal)}`,
-      totals.combined > 0 && `Discount (${totals.combined}% off): -${money(totals.discount)}`,
+      totals.promoDiscount > 0 &&
+        `Promo code ${appliedPromo.code} (${appliedPromo.percent}% off): -${money(totals.promoDiscount)}`,
+      totals.volumeDiscount > 0 &&
+        `Volume discount (${totals.volumePercent}% off): -${money(totals.volumeDiscount)}`,
+      totals.bitcoinDiscount > 0 &&
+        `Bitcoin discount (${discounts.bitcoinPercent}% off): -${money(totals.bitcoinDiscount)}`,
       "Shipping: Free",
       totals.gift && `Free gift: ${freeGift.item}`,
       `Total: ${money(totals.total)}`,
@@ -60,7 +76,6 @@ export default function Cart() {
       form.payment && `Payment method: ${form.payment}`,
       `Contact me via: ${form.contactVia}`,
       form.address && `Shipping address: ${form.address}`,
-      promoApplied && `Promo code: ${discounts.welcomeCode.code}`,
       form.notes && `Notes: ${form.notes}`,
     ]
       .filter(Boolean)
@@ -148,10 +163,26 @@ export default function Cart() {
                 <dd className={totals.discount > 0 ? "strike" : ""}>{money(subtotal)}</dd>
               </div>
               {totals.discount > 0 && (
-                <div className="green">
-                  <dt>Discount ({totals.combined}% off)</dt>
-                  <dd>-{money(totals.discount)}</dd>
-                </div>
+                <>
+                  {totals.promoDiscount > 0 && (
+                    <div className="green">
+                      <dt>Promo {appliedPromo.code} ({appliedPromo.percent}% off)</dt>
+                      <dd>-{money(totals.promoDiscount)}</dd>
+                    </div>
+                  )}
+                  {totals.volumeDiscount > 0 && (
+                    <div className="green">
+                      <dt>Volume discount ({totals.volumePercent}% off)</dt>
+                      <dd>-{money(totals.volumeDiscount)}</dd>
+                    </div>
+                  )}
+                  {totals.bitcoinDiscount > 0 && (
+                    <div className="green">
+                      <dt>Bitcoin discount ({discounts.bitcoinPercent}% off)</dt>
+                      <dd>-{money(totals.bitcoinDiscount)}</dd>
+                    </div>
+                  )}
+                </>
               )}
               <div>
                 <dt>Shipping</dt>
@@ -210,12 +241,25 @@ export default function Cart() {
               <label>Shipping Address<textarea rows="5" value={form.address} onChange={set("address")} placeholder="Street, city, state, zip" autoComplete="street-address" /></label>
               <div className="promo-wrap">
                 <label htmlFor="promo">Promo code</label>
-                <div className="promo-row">
-                  <input id="promo" value={promo} onChange={(e) => setPromo(e.target.value)} placeholder="Promo code" />
-                  <button type="button" className="btn btn-outline" onClick={applyPromo}>Apply</button>
-                </div>
+                <form
+                  className="promo-row"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    applyPromo();
+                  }}
+                >
+                  <input
+                    id="promo"
+                    value={promo}
+                    onChange={(e) => setPromo(e.target.value)}
+                    placeholder="5-character code"
+                    autoComplete="off"
+                    maxLength={12}
+                  />
+                  <button type="submit" className="btn btn-outline">Apply</button>
+                </form>
               </div>
-              {promoMsg && <p className={promoApplied ? "success" : "error"} role="status">{promoMsg}</p>}
+              {promoMsg && <p className={appliedPromo ? "success" : "error"} role="status">{promoMsg}</p>}
               <label>Order Notes<textarea rows="5" value={form.notes} onChange={set("notes")} placeholder="Additional information" /></label>
 
               {error && <p className="error" role="alert">{error}</p>}

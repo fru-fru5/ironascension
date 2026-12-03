@@ -809,21 +809,6 @@ function SettingsPanel({ catalog, update, images, setImages }) {
         <h2>Discounts</h2>
         <div className="admin-form-grid">
           <TextField
-            label="Welcome code"
-            value={catalog.discounts.welcomeCode?.code}
-            onChange={(value) =>
-              setDiscount("welcomeCode", { ...catalog.discounts.welcomeCode, code: value })
-            }
-          />
-          <TextField
-            label="Welcome discount %"
-            type="number"
-            value={catalog.discounts.welcomeCode?.percent}
-            onChange={(value) =>
-              setDiscount("welcomeCode", { ...catalog.discounts.welcomeCode, percent: Number(value) })
-            }
-          />
-          <TextField
             label="Bitcoin discount %"
             type="number"
             value={catalog.discounts.bitcoinPercent}
@@ -836,6 +821,11 @@ function SettingsPanel({ catalog, update, images, setImages }) {
             onChange={(value) => setDiscount("maxCombinedPercent", Number(value))}
           />
         </div>
+        <div className="gap-md" />
+        <PromoCodeField
+          value={catalog.discounts.promoCodes ?? []}
+          onChange={(value) => setDiscount("promoCodes", value)}
+        />
         <JsonField
           label="Volume tiers"
           value={catalog.discounts.volumeTiers}
@@ -1461,6 +1451,55 @@ function CheckboxField({ label, checked, onChange }) {
       <input type="checkbox" checked={Boolean(checked)} onChange={(event) => onChange(event.target.checked)} />
       {label}
     </label>
+  );
+}
+
+function PromoCodeField({ value, onChange }) {
+  const promos = Array.isArray(value) ? value : [];
+  const updatePromo = (index, patch) =>
+    onChange(promos.map((promo, i) => (i === index ? { ...promo, ...patch } : promo)));
+  const addPromo = () => onChange([...promos, { code: "", percent: 5 }]);
+  const removePromo = (index) => onChange(promos.filter((_, i) => i !== index));
+
+  return (
+    <div className="admin-field admin-field-full">
+      <span>Promo codes</span>
+      <div className="admin-repeater">
+        {promos.map((promo, index) => (
+          <div className="admin-repeater-item" key={index}>
+            <div className="admin-repeater-head">
+              <strong>Code {index + 1}</strong>
+              <button className="admin-link admin-link-danger" type="button" onClick={() => removePromo(index)}>
+                Remove
+              </button>
+            </div>
+            <div className="admin-form-grid">
+              <TextField
+                label="Code"
+                value={promo.code}
+                placeholder="LIFTR"
+                onChange={(code) => updatePromo(index, { code: code.toUpperCase() })}
+              />
+              <TextField
+                label="Discount %"
+                type="number"
+                value={promo.percent}
+                onChange={(percent) => updatePromo(index, { percent: Number(percent) })}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="admin-form-actions">
+        <button className="admin-button admin-button-ghost" type="button" onClick={addPromo}>
+          Add promo code
+        </button>
+      </div>
+      <p className="admin-muted">
+        Codes are matched in the cart case-insensitively. Each code applies its own percentage on top of volume and
+        Bitcoin discounts.
+      </p>
+    </div>
   );
 }
 

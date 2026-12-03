@@ -10,6 +10,14 @@ export const freeGift = catalog.freeGift;
 export const ageGate = catalog.ageGate;
 export const images = catalog.images;
 export const discounts = catalog.discounts;
+export const promoCodes = discounts.promoCodes ?? [];
+// Promo codes are matched case-insensitively and ignore surrounding spaces.
+export const normalizePromoCode = (value) => String(value ?? "").trim().toUpperCase();
+export const findPromoCode = (value) => {
+  const normalized = normalizePromoCode(value);
+  if (!normalized) return null;
+  return promoCodes.find((promo) => normalizePromoCode(promo.code) === normalized) ?? null;
+};
 export const paymentMethods = catalog.paymentMethods;
 export const categories = catalog.categories;
 export const products = catalog.products;

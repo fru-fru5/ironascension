@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import Breadcrumbs from "../components/Breadcrumbs.jsx";
 import PageHero from "../components/PageHero.jsx";
 import Seo from "../components/Seo.jsx";
-import { categories, discounts, freeGift, paymentMethods, site, visibleName } from "../data/site.js";
+import { categories, discounts, freeGift, paymentMethods, promoCodes, site, visibleName } from "../data/site.js";
 import { guideDescription, guideFaq } from "../data/guide.js";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -89,9 +89,10 @@ export default function Guide() {
           <p className="eyebrow">Step 3</p>
           <h2>Pricing, discounts &amp; payment</h2>
           <p className="body-lg">
-            Prices are shown on every listing. Mix &amp; Match discounts apply automatically as your cart grows, new customers
-            can use code <strong>{discounts.welcomeCode.code}</strong> for {discounts.welcomeCode.percent}% off, and paying with
-            Bitcoin takes another {discounts.bitcoinPercent}% off. These stack up to a combined {discounts.maxCombinedPercent}% cap.
+            Prices are shown on every listing. Mix &amp; Match discounts apply automatically as your cart grows, and
+            every promo code gives a fixed percentage off: {promoCodes.map((promo) => `${promo.code} (${promo.percent}%)`).join(", ")}.
+            Enter your code in the cart and the discount is calculated instantly. Paying with Bitcoin takes another{" "}
+            {discounts.bitcoinPercent}% off. Promo codes stack with volume and Bitcoin discounts.
           </p>
           <p>You can choose from: {paymentMethods.join(", ")}. We confirm the method with you directly after your request.</p>
           <p className="muted">

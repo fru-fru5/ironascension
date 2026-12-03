@@ -144,7 +144,7 @@ export const faq = [
   },
   {
     q: "How do I get a discount?",
-    a: "Mix & Match discounts apply automatically as your cart grows. Spend $100 or more and get a free cap. New customers can use a welcome code, and paying with Bitcoin gives an extra discount. They stack up to a combined cap.",
+    a: "Mix & Match discounts apply automatically as your cart grows. Spend $100 or more and get a free cap. Promo codes give a fixed percentage off, and paying with Bitcoin gives an extra discount. Promo codes stack with volume and Bitcoin discounts.",
   },
   {
     q: "What payment methods do you accept?",
